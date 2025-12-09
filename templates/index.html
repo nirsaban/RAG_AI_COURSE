@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>AI KB Chat</title>
+    <style>
+      body {
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          sans-serif;
+        margin: 0;
+        padding: 0;
+        background: #f3f4f6;
+      }
+      .chat-container {
+        max-width: 800px;
+        margin: 40px auto;
+        background: #ffffff;
+        border-radius: 12px;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.06);
+        display: flex;
+        flex-direction: column;
+        height: 80vh;
+      }
+      .chat-header {
+        padding: 16px 20px;
+        border-bottom: 1px solid #e5e7eb;
+        font-weight: 600;
+      }
+      .chat-messages {
+        flex: 1;
+        padding: 16px;
+        overflow-y: auto;
+      }
+      .chat-input {
+        display: flex;
+        gap: 8px;
+        padding: 12px;
+        border-top: 1px solid #e5e7eb;
+      }
+      .chat-input input {
+        flex: 1;
+        padding: 10px 12px;
+        border: 1px solid #d1d5db;
+        border-radius: 999px;
+        outline: none;
+      }
+      .chat-input button {
+        padding: 10px 18px;
+        border-radius: 999px;
+        border: none;
+        background: #2563eb;
+        color: white;
+        cursor: pointer;
+      }
+      .message {
+        margin-bottom: 12px;
+        max-width: 80%;
+        padding: 10px 12px;
+        border-radius: 10px;
+        line-height: 1.4;
+        white-space: pre-wrap;
+      }
+      .message.user {
+        margin-left: auto;
+        background: #e5f0ff;
+      }
+      .message.bot {
+        margin-right: auto;
+        background: #f3f4f6;
+      }
+      .message small {
+        display: block;
+        font-size: 11px;
+        color: #6b7280;
+        margin-top: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="chat-container">
+      <div class="chat-header">AI Knowledge Base Chat (Bedrock + Gemini)</div>
+      <div id="messages" class="chat-messages"></div>
+      <form id="chat-form" class="chat-input">
+        <input
+          id="message-input"
+          type="text"
+          placeholder="Ask something about AI..."
+          autocomplete="off"
+        />
+        <button type="submit">Send</button>
+      </form>
+    </div>
+
+    <script>
+      const form = document.getElementById("chat-form");
+      const input = document.getElementById("message-input");
+      const messagesDiv = document.getElementById("messages");
+
+      function appendMessage(text, role, meta) {
+        const div = document.createElement("div");
+        div.className = "message " + role;
+        div.textContent = text;
+        if (meta) {
+          const small = document.createElement("small");
+          small.textContent = meta;
+          div.appendChild(document.createElement("br"));
+          div.appendChild(small);
+        }
+        messagesDiv.appendChild(div);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+      }
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+
+        appendMessage(text, "user");
+        input.value = "";
+
+        appendMessage("Thinking...", "bot");
+
+        try {
+          const res = await fetch("/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: text }),
+          });
+
+          const data = await res.json();
+          // Remove last "Thinking..."
+          const last = messagesDiv.lastElementChild;
+          if (last && last.textContent.startsWith("Thinking")) {
+            messagesDiv.removeChild(last);
+          }
+
+          if (data.error) {
+            appendMessage("Error: " + data.error, "bot");
+          } else {
+            appendMessage(data.final_answer, "bot", "normalized by Gemini");
+            console.log("Raw Bedrock:", data.bedrock_answer);
+          }
+        } catch (err) {
+          console.error(err);
+          appendMessage("Error calling server.", "bot");
+        }
+      });
+    </script>
+  </body>
+</html>
